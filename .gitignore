@@ -1,0 +1,9 @@
+# agent skill docs (reinstall with: npx hyperframes skills)
+.agents/
+
+# hyperframes project artifacts
+roadmap-video/node_modules/
+roadmap-video/renders/
+roadmap-video/snapshots/
+roadmap-video/.hyperframes/
+roadmap-video/package-lock.json

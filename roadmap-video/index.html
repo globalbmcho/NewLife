@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="vendor/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "Black Han Sans";
+        font-style: normal;
+        font-weight: 400;
+        src: url("fonts/black-han-sans-subset.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Nanum Pen Script";
+        font-style: normal;
+        font-weight: 400;
+        src: url("fonts/nanum-pen-script-subset.woff2") format("woff2");
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      :root {
+        --canvas: #15120d;
+        --canvas-deep: #0e0c08;
+        --ink: #f7f2e6;
+        --ink-soft: #c9c2b0;
+        --guide: #d9c6a0;
+        --guide-dim: #8c7f63;
+        --marker: #f2762e;
+        --marker-deep: #c85a1c;
+      }
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: var(--canvas-deep);
+      }
+      body {
+        font-family: "IBM Plex Mono", monospace;
+        color: var(--ink);
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: var(--canvas-deep);
+      }
+      #world-clip {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+      }
+      #world {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 5600px;
+        height: 5000px;
+        background-color: var(--canvas);
+        background-image: radial-gradient(rgba(217, 198, 160, 0.09) 2.5px, transparent 2.5px);
+        background-size: 130px 130px;
+      }
+      #route-svg {
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 1;
+      }
+      .deco {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+      }
+      .ghost-road {
+        position: absolute;
+        left: 1500px;
+        top: 1650px;
+        font-size: 460px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: var(--guide);
+        opacity: 0.06;
+        transform: rotate(-7deg);
+        white-space: nowrap;
+      }
+      .compass {
+        position: absolute;
+        left: 1180px;
+        top: 3520px;
+        width: 360px;
+        height: 360px;
+        opacity: 0.22;
+      }
+      .contour {
+        position: absolute;
+        opacity: 0.14;
+      }
+      .cross {
+        position: absolute;
+        font-size: 52px;
+        color: var(--guide-dim);
+        opacity: 0.2;
+      }
+      .coord {
+        position: absolute;
+        font-size: 26px;
+        letter-spacing: 0.3em;
+        color: var(--guide-dim);
+        opacity: 0.5;
+      }
+
+      /* ---- stations ---- */
+      .station {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+      }
+      .node {
+        position: absolute;
+        width: 96px;
+        height: 96px;
+        z-index: 3;
+      }
+      .node-pulse {
+        position: absolute;
+        inset: 0;
+        border: 5px solid var(--marker);
+        border-radius: 50%;
+        opacity: 0;
+      }
+      .node-ring {
+        position: absolute;
+        inset: 0;
+        border: 4px dashed var(--guide);
+        border-radius: 50%;
+      }
+      .node-core {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 26px;
+        height: 26px;
+        margin: -13px 0 0 -13px;
+        background: var(--guide);
+        border-radius: 50%;
+      }
+      .st-kicker {
+        position: absolute;
+        font-size: 30px;
+        font-weight: 500;
+        letter-spacing: 0.32em;
+        color: var(--ink-soft);
+        text-align: center;
+      }
+      .st-num {
+        position: absolute;
+        font-size: 380px;
+        font-weight: 700;
+        color: var(--guide);
+        opacity: 0.09;
+        line-height: 1;
+      }
+      .st-title {
+        position: absolute;
+        font-family: "Black Han Sans", sans-serif;
+        font-weight: 400;
+        font-size: 175px;
+        line-height: 1.05;
+        letter-spacing: 0.01em;
+        color: var(--ink);
+        text-align: center;
+      }
+      .st-note {
+        position: absolute;
+        font-family: "Nanum Pen Script", cursive;
+        font-size: 58px;
+        line-height: 1.25;
+        color: var(--guide);
+        text-align: center;
+      }
+      .st-next {
+        position: absolute;
+        font-size: 28px;
+        letter-spacing: 0.22em;
+        color: var(--ink-soft);
+        opacity: 0.85;
+        text-align: center;
+      }
+      .st-next .hand {
+        font-family: "Nanum Pen Script", cursive;
+        font-size: 38px;
+        letter-spacing: 0.04em;
+      }
+      .st-icon {
+        position: absolute;
+      }
+      .st-icon path {
+        stroke: var(--ink);
+        stroke-width: 7;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .stroke-svg {
+        position: absolute;
+        overflow: visible;
+      }
+      .stroke-svg path {
+        stroke: var(--marker);
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .intro-hand {
+        position: absolute;
+        font-family: "Nanum Pen Script", cursive;
+        font-size: 78px;
+        color: var(--ink);
+        text-align: center;
+      }
+      .finish-label {
+        position: absolute;
+        font-family: "Nanum Pen Script", cursive;
+        font-size: 64px;
+        color: var(--marker);
+        transform: rotate(-5deg);
+      }
+
+      /* ---- viewport chrome ---- */
+      #vignette {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        pointer-events: none;
+        background: radial-gradient(
+          ellipse at 50% 46%,
+          rgba(0, 0, 0, 0) 52%,
+          rgba(8, 6, 3, 0.62) 100%
+        );
+      }
+
+      /* ---- end card ---- */
+      #endcard {
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-items: center;
+        padding-bottom: 210px;
+        pointer-events: none;
+      }
+      .end-panel {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 26px;
+        padding: 70px 90px;
+        background: rgba(14, 12, 8, 0.82);
+        border: 4px dashed var(--guide);
+        border-radius: 28px;
+      }
+      .end-title {
+        font-family: "Black Han Sans", sans-serif;
+        font-weight: 400;
+        font-size: 122px;
+        color: var(--ink);
+      }
+      .end-note {
+        font-family: "Nanum Pen Script", cursive;
+        font-size: 60px;
+        color: var(--guide);
+      }
+      .end-meta {
+        font-size: 27px;
+        letter-spacing: 0.34em;
+        color: var(--ink-soft);
+      }
+      #fade {
+        position: absolute;
+        inset: 0;
+        background: #060503;
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="24"
+      data-width="1080"
+      data-height="1920"
+    >
+      <div
+        id="world-clip"
+        class="clip"
+        data-start="0"
+        data-duration="24"
+        data-track-index="0"
+        data-layout-allow-overflow
+      >
+        <div id="world">
+          <!-- map decorations (fixed to canvas, sweep across screen with camera) -->
+          <div class="deco" data-layout-ignore>
+            <div class="ghost-road" id="ghost-road">ROADMAP</div>
+            <svg class="compass" id="compass" viewBox="0 0 120 120">
+              <path d="M 60 6 A 54 54 0 1 1 59.9 6" stroke="#d9c6a0" stroke-width="3" fill="none" />
+              <path d="M 60 16 L 70 60 L 60 104 L 50 60 Z" stroke="#d9c6a0" stroke-width="3" fill="none" />
+              <path d="M 60 16 L 70 60 L 50 60 Z" fill="#d9c6a0" />
+            </svg>
+            <svg class="contour" style="left: 320px; top: 2500px" width="700" height="420" viewBox="0 0 700 420">
+              <path d="M 20 360 C 140 240 240 380 360 260 C 470 150 560 250 680 120" stroke="#8c7f63" stroke-width="3" fill="none" />
+              <path d="M 60 400 C 180 300 300 420 420 320 C 530 230 600 310 690 210" stroke="#8c7f63" stroke-width="3" fill="none" />
+            </svg>
+            <svg class="contour" style="left: 4350px; top: 3300px" width="700" height="420" viewBox="0 0 700 420">
+              <path d="M 20 120 C 150 240 260 100 380 220 C 490 330 580 230 690 340" stroke="#8c7f63" stroke-width="3" fill="none" />
+            </svg>
+            <svg class="contour" style="left: 2550px; top: 280px" width="700" height="300" viewBox="0 0 700 300">
+              <path d="M 10 200 C 130 90 260 220 390 120 C 500 40 600 140 695 60" stroke="#8c7f63" stroke-width="3" fill="none" />
+            </svg>
+            <span class="cross" style="left: 1320px; top: 520px">+</span>
+            <span class="cross" style="left: 3050px; top: 1480px">+</span>
+            <span class="cross" style="left: 4480px; top: 760px">+</span>
+            <span class="cross" style="left: 2280px; top: 3260px">+</span>
+            <span class="cross" style="left: 4950px; top: 2620px">+</span>
+            <span class="cross" style="left: 660px; top: 1840px">+</span>
+            <span class="coord" style="left: 430px; top: 250px">37.5N — 127.0E</span>
+            <span class="coord" style="left: 4530px; top: 4180px">SCALE 1 : SHORTS</span>
+          </div>
+
+          <!-- hand-drawn beige dotted guide route -->
+          <svg id="route-svg" width="5600" height="5000" viewBox="0 0 5600 5000">
+            <defs>
+              <mask id="route-mask">
+                <path class="reveal" id="rev-1" d="M 700 1100 C 1080 980 1500 1240 2200 1100" stroke="#fff" stroke-width="90" fill="none" />
+                <path class="reveal" id="rev-2" d="M 2200 1100 C 2820 980 3140 1900 3500 2700" stroke="#fff" stroke-width="90" fill="none" />
+                <path class="reveal" id="rev-3" d="M 3500 2700 C 3860 3160 4360 1960 4800 1400" stroke="#fff" stroke-width="90" fill="none" />
+                <path class="reveal" id="rev-4" d="M 4800 1400 C 5080 1900 4150 2900 3300 3950" stroke="#fff" stroke-width="90" fill="none" />
+              </mask>
+            </defs>
+            <path
+              id="route-dash"
+              d="M 700 1100 C 1080 980 1500 1240 2200 1100 C 2820 980 3140 1900 3500 2700 C 3860 3160 4360 1960 4800 1400 C 5080 1900 4150 2900 3300 3950"
+              stroke="#d9c6a0"
+              stroke-width="10"
+              fill="none"
+              stroke-linecap="round"
+              stroke-dasharray="3 34"
+              mask="url(#route-mask)"
+            />
+            <path
+              id="final-ring"
+              class="draw"
+              d="M 2750 350 C 4250 350 5380 1290 5380 2450 C 5380 3610 4250 4550 2750 4550 C 1250 4550 120 3610 120 2450 C 120 1290 1250 350 2790 346"
+              stroke="#f2762e"
+              stroke-width="44"
+              fill="none"
+              stroke-linecap="round"
+              opacity="0.92"
+            />
+          </svg>
+
+          <!-- STOP 1 · 기획 (700, 1100) -->
+          <div class="station" id="st1">
+            <div class="intro-hand" id="intro-hand" style="left: 190px; top: 285px; width: 1020px">쇼츠, 어떻게 만들까?</div>
+            <div class="st-kicker" id="k1" style="left: 190px; top: 420px; width: 1020px">SHORTS ROADMAP · STOP 01 / 05</div>
+            <div class="st-num" id="n1" style="left: 850px; top: 530px">01</div>
+            <svg class="st-icon" id="i1" style="left: 635px; top: 500px" width="130" height="130" viewBox="0 0 120 120">
+              <path class="draw" d="M 60 16 C 86 16 100 36 100 54 C 100 70 88 78 82 88 L 38 88 C 32 78 20 70 20 54 C 20 36 34 16 60 16" />
+              <path class="draw" d="M 52 88 L 52 70 L 68 70 L 68 88" />
+              <path class="draw" d="M 44 100 L 76 100" />
+              <path class="draw" d="M 48 112 L 72 112" />
+            </svg>
+            <div class="st-title" id="t1" style="left: 190px; top: 655px; width: 1020px">기획</div>
+            <svg class="stroke-svg" id="s1" style="left: 440px; top: 858px" width="520" height="44" viewBox="0 0 520 44">
+              <path class="draw" d="M 12 24 C 110 8 240 34 380 16 C 440 9 488 22 508 14" stroke-width="11" />
+            </svg>
+            <div class="st-note" id="m1" style="left: 190px; top: 1190px; width: 1020px">뭘 찍을지, 딱 한 줄로 먼저 정리!</div>
+            <div class="st-next" id="x1" style="left: 190px; top: 1340px; width: 1020px">NEXT → <span class="hand">대본</span></div>
+          </div>
+
+          <!-- STOP 2 · 대본 (2200, 1100) -->
+          <div class="station" id="st2">
+            <div class="st-kicker" id="k2" style="left: 1690px; top: 350px; width: 1020px">STOP 02 / 05 · SCRIPT</div>
+            <div class="st-num" id="n2" style="left: 1740px; top: 470px">02</div>
+            <svg class="st-icon" id="i2" style="left: 2360px; top: 470px" width="130" height="130" viewBox="0 0 120 120">
+              <path class="draw" d="M 30 12 L 90 12 L 90 108 L 30 108 L 30 12" />
+              <path class="draw" d="M 44 38 L 76 38" />
+              <path class="draw" d="M 44 58 L 76 58" />
+              <path class="draw" d="M 44 78 L 62 78" />
+            </svg>
+            <div class="st-title" id="t2" style="left: 1690px; top: 640px; width: 1020px">대본</div>
+            <svg class="stroke-svg" id="s2" style="left: 1905px; top: 595px" width="590" height="290" viewBox="0 0 590 290">
+              <path class="draw" d="M 300 22 C 460 14 566 70 562 142 C 558 222 420 268 280 262 C 130 256 24 206 28 138 C 32 72 160 18 330 26" stroke-width="12" />
+            </svg>
+            <div class="st-note" id="m2" style="left: 1690px; top: 1190px; width: 1020px">후킹은 첫 3초! 거기부터 설계</div>
+            <div class="st-next" id="x2" style="left: 1690px; top: 1340px; width: 1020px">NEXT → <span class="hand">촬영</span></div>
+          </div>
+
+          <!-- STOP 3 · 촬영 (3500, 2700) -->
+          <div class="station" id="st3">
+            <div class="st-kicker" id="k3" style="left: 2990px; top: 1950px; width: 1020px">STOP 03 / 05 · SHOOT</div>
+            <div class="st-num" id="n3" style="left: 3640px; top: 2060px">03</div>
+            <svg class="st-icon" id="i3" style="left: 3140px; top: 2080px" width="130" height="130" viewBox="0 0 120 120">
+              <path class="draw" d="M 14 38 L 76 38 L 76 92 L 14 92 L 14 38" />
+              <path class="draw" d="M 76 56 L 106 40 L 106 90 L 76 74" />
+              <path class="draw" d="M 28 52 L 38 52" />
+            </svg>
+            <div class="st-title" id="t3" style="left: 2990px; top: 2240px; width: 1020px">촬영</div>
+            <svg class="stroke-svg" id="s3" style="left: 3770px; top: 2120px" width="260" height="240" viewBox="0 0 260 240">
+              <path class="draw" d="M 18 222 C 80 170 140 110 224 34" stroke-width="12" />
+              <path class="draw" d="M 152 30 L 230 28 L 208 102" stroke-width="12" />
+            </svg>
+            <div class="st-note" id="m3" style="left: 2990px; top: 2790px; width: 1020px">세로 9:16, 컷은 짧고 과감하게</div>
+            <div class="st-next" id="x3" style="left: 2990px; top: 2940px; width: 1020px">NEXT → <span class="hand">편집</span></div>
+          </div>
+
+          <!-- STOP 4 · 편집 (4800, 1400) -->
+          <div class="station" id="st4">
+            <div class="st-kicker" id="k4" style="left: 4290px; top: 650px; width: 1020px">STOP 04 / 05 · EDIT</div>
+            <div class="st-num" id="n4" style="left: 4340px; top: 760px">04</div>
+            <svg class="st-icon" id="i4" style="left: 4960px; top: 770px" width="130" height="130" viewBox="0 0 120 120">
+              <path class="draw" d="M 14 36 L 106 36 L 106 84 L 14 84 L 14 36" />
+              <path class="draw" d="M 44 36 L 44 84" />
+              <path class="draw" d="M 76 36 L 76 84" />
+              <path class="draw" d="M 60 20 L 60 100" />
+            </svg>
+            <div class="st-title" id="t4" style="left: 4290px; top: 940px; width: 1020px">편집</div>
+            <svg class="stroke-svg" id="s4" style="left: 4545px; top: 1148px" width="520" height="64" viewBox="0 0 520 64">
+              <path class="draw" d="M 14 20 C 130 6 300 30 506 12" stroke-width="11" />
+              <path class="draw" d="M 30 48 C 160 36 330 56 492 40" stroke-width="11" />
+            </svg>
+            <div class="st-note" id="m4" style="left: 4290px; top: 1490px; width: 1020px">자막 + 효과음 + 리듬 컷편집</div>
+            <div class="st-next" id="x4" style="left: 4290px; top: 1640px; width: 1020px">NEXT → <span class="hand">업로드</span></div>
+          </div>
+
+          <!-- STOP 5 · 업로드 (3600, 3300) -->
+          <div class="station" id="st5">
+            <div class="st-kicker" id="k5" style="left: 2790px; top: 3200px; width: 1020px">STOP 05 / 05 · PUBLISH</div>
+            <div class="st-num" id="n5" style="left: 2830px; top: 3310px">05</div>
+            <svg class="st-icon" id="i5" style="left: 3460px; top: 3310px" width="130" height="130" viewBox="0 0 120 120">
+              <path class="draw" d="M 60 84 L 60 26" />
+              <path class="draw" d="M 40 46 L 60 26 L 80 46" />
+              <path class="draw" d="M 28 96 L 28 108 L 92 108 L 92 96" />
+            </svg>
+            <div class="st-title" id="t5" style="left: 2790px; top: 3490px; width: 1020px">업로드</div>
+            <svg class="stroke-svg" id="s5" style="left: 2930px; top: 3440px" width="740" height="300" viewBox="0 0 740 300">
+              <path class="draw burst" d="M 80 60 L 28 18" stroke-width="11" />
+              <path class="draw burst" d="M 52 150 L 6 150" stroke-width="11" />
+              <path class="draw burst" d="M 80 240 L 30 286" stroke-width="11" />
+              <path class="draw burst" d="M 660 60 L 712 16" stroke-width="11" />
+              <path class="draw burst" d="M 688 150 L 734 150" stroke-width="11" />
+              <path class="draw burst" d="M 660 240 L 710 284" stroke-width="11" />
+              <path class="draw burst" d="M 370 36 L 370 0" stroke-width="11" />
+            </svg>
+            <div class="st-note" id="m5" style="left: 2790px; top: 4040px; width: 1020px">제목 · 해시태그 · 지표 체크까지</div>
+            <svg class="stroke-svg" id="flag5" style="left: 3660px; top: 3980px" width="120" height="150" viewBox="0 0 120 150">
+              <path class="draw" d="M 16 146 L 16 10" stroke="#d9c6a0" stroke-width="9" />
+              <path class="draw" d="M 18 14 L 102 28 L 18 48" stroke-width="11" />
+            </svg>
+            <div class="finish-label" id="fin5" style="left: 3570px; top: 4140px">FINISH!</div>
+          </div>
+
+          <!-- station nodes on the route -->
+          <div class="node" id="node1" style="left: 652px; top: 1052px">
+            <span class="node-pulse"></span><span class="node-ring"></span><span class="node-core"></span>
+          </div>
+          <div class="node" id="node2" style="left: 2152px; top: 1052px">
+            <span class="node-pulse"></span><span class="node-ring"></span><span class="node-core"></span>
+          </div>
+          <div class="node" id="node3" style="left: 3452px; top: 2652px">
+            <span class="node-pulse"></span><span class="node-ring"></span><span class="node-core"></span>
+          </div>
+          <div class="node" id="node4" style="left: 4752px; top: 1352px">
+            <span class="node-pulse"></span><span class="node-ring"></span><span class="node-core"></span>
+          </div>
+          <div class="node" id="node5" style="left: 3252px; top: 3902px">
+            <span class="node-pulse"></span><span class="node-ring"></span><span class="node-core"></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="vignette" class="clip" data-start="0" data-duration="24" data-track-index="2" data-layout-ignore></div>
+
+      <div id="endcard" class="clip" data-start="21" data-duration="3" data-track-index="1">
+        <div class="end-panel" id="end-panel">
+          <div class="end-title" id="end-title">코스 완주!</div>
+          <div class="end-note" id="end-note">이제 첫 쇼츠, 찍으러 가자</div>
+          <div class="end-meta" id="end-meta">SHORTS ROADMAP · 05 / 05</div>
+        </div>
+        <div id="fade"></div>
+      </div>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      // camera targets: viewport center lands on each station center
+      const CAM = {
+        s1: { x: -160, y: -140 },
+        s2: { x: -1660, y: -140 },
+        s3: { x: -2960, y: -1740 },
+        s4: { x: -4260, y: -440 },
+        s5: { x: -2760, y: -2990 },
+        overview: { x: -10, y: 470, scale: 0.2 },
+      };
+      // arrival times for each stop, pans take 1.2s
+      const T = { p2: 3.2, a2: 4.4, p3: 7.4, a3: 8.6, p4: 11.6, a4: 12.8, p5: 15.8, a5: 17.0, zoom: 20.4 };
+
+      const world = document.getElementById("world");
+      gsap.set(world, { x: CAM.s1.x, y: CAM.s1.y, transformOrigin: "0 0" });
+
+      // prime every hand-drawn stroke + route reveal mask for draw-on
+      gsap.utils.toArray(".draw, .reveal").forEach((p) => {
+        const len = p.getTotalLength();
+        // +2 epsilon: with round linecaps, offset === len can leak a dot at the path start
+        gsap.set(p, { strokeDasharray: len, strokeDashoffset: len + 2 });
+      });
+
+      /* ---------- camera: pans along the dotted guide line ---------- */
+      tl.to("#world", { x: -1660, y: -140, duration: 1.2, ease: "power2.inOut" }, 3.2);
+      tl.to("#world", { x: -2960, y: -1740, duration: 1.2, ease: "power3.inOut" }, 7.4);
+      tl.to("#world", { x: -4260, y: -440, duration: 1.2, ease: "circ.inOut" }, 11.6);
+      tl.to("#world", { x: -2760, y: -2990, duration: 1.2, ease: "power4.inOut" }, 15.8);
+      tl.to("#world", { x: -10, y: 470, scale: 0.2, duration: 1.7, ease: "power3.inOut" }, 20.4);
+
+      /* ---------- beige dotted route draws ahead of the camera ---------- */
+      tl.to("#rev-1", { strokeDashoffset: 0, duration: 1.5, ease: "power1.inOut" }, T.p2 - 0.25);
+      tl.to("#rev-2", { strokeDashoffset: 0, duration: 1.5, ease: "power1.inOut" }, T.p3 - 0.25);
+      tl.to("#rev-3", { strokeDashoffset: 0, duration: 1.5, ease: "power1.inOut" }, T.p4 - 0.25);
+      tl.to("#rev-4", { strokeDashoffset: 0, duration: 1.5, ease: "power1.inOut" }, T.p5 - 0.25);
+
+      /* ---------- ambient map life (all on the seekable timeline) ---------- */
+      tl.fromTo("#ghost-road", { x: -70 }, { x: 70, duration: 24, ease: "none" }, 0);
+      tl.fromTo("#compass", { rotation: -5 }, { rotation: 5, duration: 12, yoyo: true, repeat: 1, ease: "sine.inOut", transformOrigin: "50% 50%" }, 0);
+      tl.fromTo(".node-ring", { scale: 1 }, { scale: 1.14, duration: 1.2, yoyo: true, repeat: 19, ease: "sine.inOut", transformOrigin: "50% 50%" }, 0);
+      tl.fromTo(".cross", { opacity: 0.14 }, { opacity: 0.34, duration: 1.6, yoyo: true, repeat: 11, ease: "sine.inOut", stagger: 0.4 }, 0);
+      tl.fromTo(".contour", { opacity: 0.1 }, { opacity: 0.18, duration: 2.4, yoyo: true, repeat: 8, ease: "sine.inOut", stagger: 0.6 }, 0);
+
+      /* ---------- helper: arrival beat (pulse + core stamps orange) ---------- */
+      function arrive(n, at) {
+        tl.fromTo("#node" + n + " .node-pulse", { scale: 0.35, opacity: 0.85 }, { scale: 2.6, opacity: 0, duration: 0.7, ease: "power2.out" }, at);
+        tl.to("#node" + n + " .node-core", { backgroundColor: "#f2762e", duration: 0.3, ease: "power1.in" }, at + 0.1);
+      }
+
+      /* ---------- STOP 1 · 기획 (t = 0.25) ---------- */
+      arrive(1, 0.3);
+      tl.fromTo("#intro-hand", { y: 44, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: "power3.out" }, 0.25);
+      tl.fromTo("#k1", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "sine.out" }, 0.55);
+      tl.fromTo("#n1", { opacity: 0, scale: 0.9 }, { opacity: 0.09, scale: 1, duration: 0.8, ease: "sine.out", transformOrigin: "50% 50%" }, 0.4);
+      tl.fromTo("#i1", { scale: 0, rotation: -24, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.55, ease: "back.out(2)", transformOrigin: "50% 50%" }, 0.6);
+      tl.to("#i1 .draw", { strokeDashoffset: 0, duration: 0.5, stagger: 0.07, ease: "power1.inOut" }, 0.65);
+      tl.fromTo("#t1", { y: 90, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "expo.out" }, 0.8);
+      tl.to("#s1 .draw", { strokeDashoffset: 0, duration: 0.5, ease: "power1.inOut" }, 1.35);
+      tl.fromTo("#m1", { x: -56, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: "power2.out" }, 1.6);
+      tl.fromTo("#x1", { opacity: 0 }, { opacity: 0.85, duration: 0.45, ease: "power1.in" }, 2.2);
+
+      /* ---------- STOP 2 · 대본 (arrive 4.4) ---------- */
+      arrive(2, T.a2);
+      tl.fromTo("#k2", { x: 50, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, T.a2 - 0.1);
+      tl.fromTo("#n2", { opacity: 0, scale: 0.9 }, { opacity: 0.09, scale: 1, duration: 0.8, ease: "sine.out", transformOrigin: "50% 50%" }, T.a2);
+      tl.fromTo("#t2", { x: -100, opacity: 0 }, { x: 0, opacity: 1, duration: 0.6, ease: "power4.out" }, T.a2 + 0.1);
+      tl.fromTo("#i2", { y: -64, rotation: 10, opacity: 0 }, { y: 0, rotation: 0, opacity: 1, duration: 0.6, ease: "back.out(1.3)", transformOrigin: "50% 50%" }, T.a2 + 0.2);
+      tl.to("#i2 .draw", { strokeDashoffset: 0, duration: 0.45, stagger: 0.06, ease: "power1.inOut" }, T.a2 + 0.25);
+      tl.to("#s2 .draw", { strokeDashoffset: 0, duration: 0.65, ease: "power1.inOut" }, T.a2 + 0.65);
+      tl.fromTo("#m2", { y: 44, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "sine.out" }, T.a2 + 0.9);
+      tl.fromTo("#x2", { opacity: 0 }, { opacity: 0.85, duration: 0.45, ease: "power1.in" }, T.a2 + 1.6);
+
+      /* ---------- STOP 3 · 촬영 (arrive 8.6) ---------- */
+      arrive(3, T.a3);
+      tl.fromTo("#k3", { opacity: 0, letterSpacing: "0.55em" }, { opacity: 1, letterSpacing: "0.32em", duration: 0.55, ease: "power2.out" }, T.a3 - 0.1);
+      tl.fromTo("#n3", { opacity: 0, scale: 0.9 }, { opacity: 0.09, scale: 1, duration: 0.8, ease: "sine.out", transformOrigin: "50% 50%" }, T.a3);
+      tl.fromTo("#t3", { scale: 1.3, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.55, ease: "power2.out", transformOrigin: "50% 50%" }, T.a3 + 0.1);
+      tl.fromTo("#i3", { x: 70, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, T.a3 + 0.25);
+      tl.to("#i3 .draw", { strokeDashoffset: 0, duration: 0.45, stagger: 0.07, ease: "power1.inOut" }, T.a3 + 0.3);
+      tl.to("#s3 .draw", { strokeDashoffset: 0, duration: 0.45, stagger: 0.18, ease: "power2.in" }, T.a3 + 0.7);
+      tl.fromTo("#m3", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "power1.out" }, T.a3 + 0.9);
+      tl.fromTo("#x3", { opacity: 0 }, { opacity: 0.85, duration: 0.45, ease: "power1.in" }, T.a3 + 1.6);
+
+      /* ---------- STOP 4 · 편집 (arrive 12.8) ---------- */
+      arrive(4, T.a4);
+      tl.fromTo("#k4", { x: -50, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, T.a4 - 0.1);
+      tl.fromTo("#n4", { opacity: 0, scale: 0.9 }, { opacity: 0.09, scale: 1, duration: 0.8, ease: "sine.out", transformOrigin: "50% 50%" }, T.a4);
+      tl.fromTo("#t4", { y: 70, rotation: -5, opacity: 0 }, { y: 0, rotation: 0, opacity: 1, duration: 0.65, ease: "back.out(1.4)", transformOrigin: "50% 50%" }, T.a4 + 0.1);
+      tl.fromTo("#i4", { scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.8, ease: "elastic.out(1, 0.55)", transformOrigin: "50% 50%" }, T.a4 + 0.2);
+      tl.to("#i4 .draw", { strokeDashoffset: 0, duration: 0.45, stagger: 0.06, ease: "power1.inOut" }, T.a4 + 0.25);
+      tl.to("#s4 .draw", { strokeDashoffset: 0, duration: 0.42, stagger: 0.22, ease: "power1.inOut" }, T.a4 + 0.7);
+      tl.fromTo("#m4", { x: 56, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, T.a4 + 0.95);
+      tl.fromTo("#x4", { opacity: 0 }, { opacity: 0.85, duration: 0.45, ease: "power1.in" }, T.a4 + 1.6);
+
+      /* ---------- STOP 5 · 업로드 (arrive 17.0) ---------- */
+      arrive(5, T.a5);
+      tl.fromTo("#k5", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "sine.out" }, T.a5 - 0.1);
+      tl.fromTo("#n5", { opacity: 0, scale: 0.9 }, { opacity: 0.09, scale: 1, duration: 0.8, ease: "sine.out", transformOrigin: "50% 50%" }, T.a5);
+      tl.fromTo("#t5", { y: 100, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "expo.out" }, T.a5 + 0.1);
+      tl.fromTo("#i5", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, ease: "back.out(1.8)", transformOrigin: "50% 50%" }, T.a5 + 0.25);
+      tl.to("#i5 .draw", { strokeDashoffset: 0, duration: 0.4, stagger: 0.08, ease: "power1.inOut" }, T.a5 + 0.3);
+      tl.to("#s5 .burst", { strokeDashoffset: 0, duration: 0.35, stagger: 0.05, ease: "power2.out" }, T.a5 + 0.65);
+      tl.to("#flag5 .draw", { strokeDashoffset: 0, duration: 0.4, stagger: 0.15, ease: "power1.inOut" }, T.a5 + 0.85);
+      tl.fromTo("#fin5", { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: "back.out(2.5)", transformOrigin: "50% 50%" }, T.a5 + 1.15);
+      tl.fromTo("#m5", { opacity: 0 }, { opacity: 1, duration: 0.55, ease: "power1.inOut" }, T.a5 + 1.3);
+
+      /* ---------- overview: orange ring around the whole journey ---------- */
+      tl.to("#final-ring", { strokeDashoffset: 0, duration: 0.9, ease: "power1.inOut" }, T.zoom + 1.5);
+
+      /* ---------- end card (final scene — fade out allowed) ---------- */
+      tl.fromTo("#end-panel", { y: 90, opacity: 0 }, { y: 0, opacity: 1, duration: 0.65, ease: "power3.out" }, 21.3);
+      tl.fromTo("#end-title", { scale: 0.8 }, { scale: 1, duration: 0.55, ease: "back.out(1.6)", transformOrigin: "50% 50%" }, 21.4);
+      tl.fromTo("#end-note", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "sine.out" }, 21.9);
+      tl.fromTo("#end-meta", { opacity: 0 }, { opacity: 1, duration: 0.45, ease: "power1.in" }, 22.2);
+      tl.fromTo("#fade", { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power2.in" }, 23.45);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>
